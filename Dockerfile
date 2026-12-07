@@ -7,7 +7,15 @@
 # then drives cc-rs to compile the bundled C engine (the src/tinybit/ submodule
 # must already be checked out on the host — it is COPYed in with src/).
 # ---------------------------------------------------------------------------
-FROM rust:1-bookworm AS wasm-builder
+# Rust is PINNED to 1.95.0, the toolchain that produced the last known-good module.
+#
+# Rolling `rust:1-bookworm` + `channel = "stable"` compiled a module that hangs on
+# first use: rustc >= 1.96 emits a WASI reactor (it exports `_initialize`) whose std
+# thread-local init no longer completes for our `thread_local!` state, so
+# `tb_dec_init()` never returns and the editor wedges on load ("Script terminated by
+# timeout" inside tinybit_wasm.wasm). Keep this tag pinned, and smoke-test the built
+# module before bumping it.
+FROM rust:1.95.0-bookworm AS wasm-builder
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates tar \
@@ -64,24 +72,9 @@ RUN npm ci
 
 COPY editor/ ./
 
-# Wasm module: PINNED, not rebuilt. (2026-12-07)
-#
-# Engines built with the current rolling `rust:1-bookworm` toolchain hang on first
-# use: tb_dec_init() never returns, so the editor wedges on load ("Script terminated
-# by timeout" inside tinybit_wasm.wasm). The current rustc emits a WASI reactor
-# module (it exports `_initialize`) whose std thread-local init no longer completes
-# for our `thread_local!` state, so the first tb_* call that touches it spins.
-#
-# We therefore ship the last known-good prebuilt module and rebuild only the editor
-# bundle: editor/public/tinybit_wasm.wasm, sha256
-# 399ae98341f62fa6543661b91404a7b1c40d53070c42816f0889ce752293e341 — the build that
-# shipped before this stage existed. Re-enable the line below once the engine runs
-# again on a pinned or current toolchain:
-#
-#   COPY --from=wasm-builder /build/target/wasm32-wasip1/release/tinybit_wasm.wasm ./public/tinybit_wasm.wasm
-#
-# The wasm-builder stage stays defined so re-enabling is a one-line change; BuildKit
-# skips unreferenced stages entirely.
+# Drop in the freshly built wasm module so Vite bundles/serves it from public/.
+# (Rust is pinned above — see the wasm-builder stage for why.)
+COPY --from=wasm-builder /build/target/wasm32-wasip1/release/tinybit_wasm.wasm ./public/tinybit_wasm.wasm
 
 RUN npm run build
 
