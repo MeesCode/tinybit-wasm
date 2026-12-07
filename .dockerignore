@@ -12,8 +12,8 @@ editor/.vite
 editor/test-results
 editor/playwright-report
 
-# Editor build output served by Vite is regenerated from stage 1.
-editor/public/tinybit_wasm.wasm
+# NOTE: editor/public/tinybit_wasm.wasm is deliberately NOT ignored here. It is the
+# pinned wasm module the image ships — see the Dockerfile for why it isn't rebuilt.
 
 # Misc local/tooling files irrelevant to the build.
 .superpowers

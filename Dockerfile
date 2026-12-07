@@ -64,8 +64,24 @@ RUN npm ci
 
 COPY editor/ ./
 
-# Drop in the freshly built wasm module so Vite bundles/serves it from public/.
-COPY --from=wasm-builder /build/target/wasm32-wasip1/release/tinybit_wasm.wasm ./public/tinybit_wasm.wasm
+# Wasm module: PINNED, not rebuilt. (2026-12-07)
+#
+# Engines built with the current rolling `rust:1-bookworm` toolchain hang on first
+# use: tb_dec_init() never returns, so the editor wedges on load ("Script terminated
+# by timeout" inside tinybit_wasm.wasm). The current rustc emits a WASI reactor
+# module (it exports `_initialize`) whose std thread-local init no longer completes
+# for our `thread_local!` state, so the first tb_* call that touches it spins.
+#
+# We therefore ship the last known-good prebuilt module and rebuild only the editor
+# bundle: editor/public/tinybit_wasm.wasm, sha256
+# 399ae98341f62fa6543661b91404a7b1c40d53070c42816f0889ce752293e341 — the build that
+# shipped before this stage existed. Re-enable the line below once the engine runs
+# again on a pinned or current toolchain:
+#
+#   COPY --from=wasm-builder /build/target/wasm32-wasip1/release/tinybit_wasm.wasm ./public/tinybit_wasm.wasm
+#
+# The wasm-builder stage stays defined so re-enabling is a one-line change; BuildKit
+# skips unreferenced stages entirely.
 
 RUN npm run build
 

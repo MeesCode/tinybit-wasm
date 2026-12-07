@@ -3,4 +3,4 @@ dist
 .vite
 test-results
 playwright-report
-public/tinybit_wasm.wasm
+# public/tinybit_wasm.wasm is pinned and tracked on purpose (see /Dockerfile).
