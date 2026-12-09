@@ -36,6 +36,13 @@ export function prevZoom(z: Zoom): Zoom {
     return ZOOM_LEVELS[Math.max(i - 1, 0)];
 }
 
+/** Nearest discrete zoom level to a continuous scale (used for pinch gestures). */
+export function closestZoom(scale: number): Zoom {
+    let best: Zoom = ZOOM_LEVELS[0];
+    for (const z of ZOOM_LEVELS) if (Math.abs(Math.log(z / scale)) < Math.abs(Math.log(best / scale))) best = z;
+    return best;
+}
+
 export function anchoredZoom(vp: Viewport, newZoom: Zoom, anchor: { sx: number; sy: number; canvasW: number; canvasH: number }): Viewport {
     const r = spriteRect(vp, anchor.canvasW, anchor.canvasH);
     const pxF = (anchor.sx - r.x) / vp.zoom;

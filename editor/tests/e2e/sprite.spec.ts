@@ -65,3 +65,41 @@ test.describe('spritesheet editor', () => {
         expect(px![0]).toBeGreaterThan(px![2]);
     });
 });
+
+// Laptop (Retina) displays have devicePixelRatio 2. The pixel canvas's backing store
+// is sized to CSS size × DPR; without an explicit CSS size the element grew to its
+// intrinsic (2×) size, so clicks were mapped against the wrong rect and never painted.
+test.describe('spritesheet editor on a 2× display', () => {
+    test.use({ deviceScaleFactor: 2 });
+
+    test.beforeEach(async () => {
+        test.skip(!existsSync(WASM_PATH), 'WASM not built — run scripts/build.sh first');
+    });
+
+    test('clicking the centre of the canvas paints sprite pixel (64,64)', async ({ page }) => {
+        await page.goto('/');
+        await page.waitForFunction(() => 'useSketchStore' in window && 'useSpriteEditorStore' in window);
+        await page.getByRole('tab', { name: /spritesheet/i }).click();
+
+        const canvas = page.locator('canvas[style*="crosshair"]').first(); // pixel layer (overlay shares the style)
+        const box = (await canvas.boundingBox())!;
+        const parentBox = (await canvas.locator('..').boundingBox())!;
+        // CSS size must track the container, not the DPR-scaled backing store.
+        expect(Math.round(box.width)).toBe(Math.round(parentBox.width));
+        expect(Math.round(box.height)).toBe(Math.round(parentBox.height));
+
+        await page.evaluate(() => {
+            // @ts-expect-error — exposed via App.tsx in dev mode
+            window.useSpriteEditorStore.setState({ pan: { x: 0, y: 0 }, tool: 'pencil', pencilSize: 1, color: 0xFF0000FF });
+        });
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+
+        const alpha = await page.evaluate(() => {
+            // @ts-expect-error — exposed via App.tsx in dev mode
+            const px = window.useSketchStore.getState().spritePixels as Uint8Array;
+            return px[(64 * 128 + 64) * 4 + 3];
+        });
+        expect(alpha).toBe(0xFF);
+    });
+});
+

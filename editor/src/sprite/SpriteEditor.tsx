@@ -5,7 +5,7 @@ import { PixelCanvas, type PointerCb } from './PixelCanvas';
 import { useSketchStore } from '../state/sketchStore';
 import { useSpriteEditorStore, type Tool, type PencilSize } from '../state/spriteEditorStore';
 import { stampBrush, drawLine, floodFill, readPixel } from './tools';
-import { nextZoom, prevZoom } from './viewport';
+import { nextZoom, prevZoom, closestZoom, type Zoom } from './viewport';
 import { encodePixelsToPng } from './png';
 
 const root: CSSProperties = {
@@ -25,6 +25,7 @@ const SIZE_LIST: PencilSize[] = [1, 2, 3, 4, 8];
 
 export function SpriteEditor() {
     const rootRef = useRef<HTMLDivElement | null>(null);
+    const canvasCellRef = useRef<HTMLDivElement | null>(null);
     const lastMoveRef = useRef<{ x: number; y: number } | null>(null);
     const baselineRef = useRef<Uint8Array | null>(null);
     const dirtyRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
@@ -57,28 +58,39 @@ export function SpriteEditor() {
     const wheelAccumRef = useRef(0);
 
     useEffect(() => {
-        const el = rootRef.current;
+        // Listen on the canvas cell (not the whole editor) so the tool rail and
+        // colour panel keep native scrolling, and so zoom anchors are measured
+        // in the same coordinate space PixelCanvas uses for hit-testing.
+        const el = canvasCellRef.current;
         if (!el) return;
         const STEP = 50;
+        let gestureActive = false;
+        let gestureStartZoom: Zoom = useSpriteEditorStore.getState().zoom;
+
+        const anchorAt = (clientX: number, clientY: number) => {
+            const rect = el.getBoundingClientRect();
+            return { sx: clientX - rect.left, sy: clientY - rect.top, canvasW: rect.width, canvasH: rect.height };
+        };
+
         const handleWheel = (e: WheelEvent) => {
             e.preventDefault();
-            // ctrlKey is also set by macOS pinch-zoom on trackpads.
+            // ctrlKey is also set by Chrome/Firefox/Edge for trackpad pinch-zoom.
             if (e.ctrlKey || e.metaKey) {
+                // Safari reports pinch via gesture* events instead; don't double-zoom.
+                if (gestureActive) return;
                 wheelAccumRef.current += e.deltaY;
                 while (wheelAccumRef.current <= -STEP) {
                     const ed = useSpriteEditorStore.getState();
                     const target = nextZoom(ed.zoom);
                     if (target === ed.zoom) { wheelAccumRef.current = 0; break; }
-                    const rect = el.getBoundingClientRect();
-                    ed.setZoom(target, { sx: e.clientX - rect.left, sy: e.clientY - rect.top, canvasW: rect.width, canvasH: rect.height });
+                    ed.setZoom(target, anchorAt(e.clientX, e.clientY));
                     wheelAccumRef.current += STEP;
                 }
                 while (wheelAccumRef.current >= STEP) {
                     const ed = useSpriteEditorStore.getState();
                     const target = prevZoom(ed.zoom);
                     if (target === ed.zoom) { wheelAccumRef.current = 0; break; }
-                    const rect = el.getBoundingClientRect();
-                    ed.setZoom(target, { sx: e.clientX - rect.left, sy: e.clientY - rect.top, canvasW: rect.width, canvasH: rect.height });
+                    ed.setZoom(target, anchorAt(e.clientX, e.clientY));
                     wheelAccumRef.current -= STEP;
                 }
             } else {
@@ -88,14 +100,41 @@ export function SpriteEditor() {
                 ed.setPan({ x: ed.pan.x - e.deltaX / z, y: ed.pan.y - e.deltaY / z });
             }
         };
+
+        // Safari-only (non-standard) pinch events. Without preventDefault here
+        // Safari zooms the whole page instead of the sprite.
+        type GestureLike = Event & { scale: number; clientX: number; clientY: number };
+        const onGestureStart = (e: Event) => {
+            e.preventDefault();
+            gestureActive = true;
+            gestureStartZoom = useSpriteEditorStore.getState().zoom;
+        };
+        const onGestureChange = (e: Event) => {
+            e.preventDefault();
+            const g = e as GestureLike;
+            const ed = useSpriteEditorStore.getState();
+            const target = closestZoom(gestureStartZoom * g.scale);
+            if (target !== ed.zoom) ed.setZoom(target, anchorAt(g.clientX, g.clientY));
+        };
+        const onGestureEnd = (e: Event) => { e.preventDefault(); gestureActive = false; };
+
         el.addEventListener('wheel', handleWheel, { passive: false });
-        return () => el.removeEventListener('wheel', handleWheel);
+        el.addEventListener('gesturestart', onGestureStart);
+        el.addEventListener('gesturechange', onGestureChange);
+        el.addEventListener('gestureend', onGestureEnd);
+        return () => {
+            el.removeEventListener('wheel', handleWheel);
+            el.removeEventListener('gesturestart', onGestureStart);
+            el.removeEventListener('gesturechange', onGestureChange);
+            el.removeEventListener('gestureend', onGestureEnd);
+        };
     }, []);
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => { if (e.key === ' ') panStateRef.current.spaceDown = true; };
         const onKeyUp   = (e: KeyboardEvent) => { if (e.key === ' ') panStateRef.current.spaceDown = false; };
-        const onMouseMove = (e: MouseEvent) => {
+        const onBlur    = () => { panStateRef.current.spaceDown = false; panStateRef.current.dragging = false; };
+        const onPointerMove = (e: PointerEvent) => {
             const s = panStateRef.current;
             if (!s.dragging) return;
             const dx = e.clientX - s.lastX, dy = e.clientY - s.lastY;
@@ -104,20 +143,29 @@ export function SpriteEditor() {
             const z = ed.zoom;
             ed.setPan({ x: ed.pan.x + dx / z, y: ed.pan.y + dy / z });
         };
-        const onMouseUp = () => { panStateRef.current.dragging = false; };
+        const onPointerUp = () => { panStateRef.current.dragging = false; };
         window.addEventListener('keydown', onKeyDown);
         window.addEventListener('keyup',   onKeyUp);
-        window.addEventListener('mousemove', onMouseMove);
-        window.addEventListener('mouseup',   onMouseUp);
+        window.addEventListener('blur',    onBlur);
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup',   onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
         return () => {
             window.removeEventListener('keydown', onKeyDown);
             window.removeEventListener('keyup',   onKeyUp);
-            window.removeEventListener('mousemove', onMouseMove);
-            window.removeEventListener('mouseup',   onMouseUp);
+            window.removeEventListener('blur',    onBlur);
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup',   onPointerUp);
+            window.removeEventListener('pointercancel', onPointerUp);
         };
     }, []);
 
-    function onMouseDownCapture(e: React.MouseEvent<HTMLDivElement>) {
+    // Pointer (not mouse) capture-phase handler: pointerdown fires before
+    // mousedown, so a mousedown-based check let the canvas start painting
+    // before the pan began. Stopping propagation here keeps the stroke from
+    // ever reaching PixelCanvas. Space+drag is the only drag-pan available on
+    // a trackpad, which has no middle button.
+    function onPointerDownCapture(e: React.PointerEvent<HTMLDivElement>) {
         const s = panStateRef.current;
         const isMiddle = e.button === 1;
         const isSpaceLeft = s.spaceDown && e.button === 0;
@@ -245,9 +293,9 @@ export function SpriteEditor() {
     }
 
     return (
-        <div ref={rootRef} tabIndex={0} style={root} onKeyDown={handleKey} onMouseDownCapture={onMouseDownCapture} onContextMenu={(e) => e.preventDefault()}>
+        <div ref={rootRef} tabIndex={0} style={root} onKeyDown={handleKey} onPointerDownCapture={onPointerDownCapture} onContextMenu={(e) => e.preventDefault()}>
             <div style={railCell}><ToolRail /></div>
-            <div style={canvasCell}><PixelCanvas onPointer={handlePointer} /></div>
+            <div ref={canvasCellRef} style={canvasCell}><PixelCanvas onPointer={handlePointer} /></div>
             <div style={bottomCell}><ColorPanel /></div>
         </div>
     );

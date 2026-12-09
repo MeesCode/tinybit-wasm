@@ -13,7 +13,7 @@ export type PointerCb = (
 
 const SIZE = 128;
 const wrapStyle: CSSProperties = { position: 'relative', width: '100%', height: '100%', minHeight: 0 };
-const canvasStyle: CSSProperties = { position: 'absolute', inset: 0, imageRendering: 'pixelated' as CSSProperties['imageRendering'], cursor: 'crosshair' };
+const canvasStyle: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%', imageRendering: 'pixelated' as CSSProperties['imageRendering'], cursor: 'crosshair', touchAction: 'none' };
 
 export function PixelCanvas({ onPointer }: { onPointer: PointerCb }) {
     const pixelsRef  = useRef<HTMLCanvasElement | null>(null);

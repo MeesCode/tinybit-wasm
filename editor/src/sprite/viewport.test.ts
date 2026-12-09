@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { screenToPixel, pixelToScreen, anchoredZoom, ZOOM_LEVELS, nextZoom, prevZoom } from './viewport';
+import { screenToPixel, pixelToScreen, anchoredZoom, ZOOM_LEVELS, nextZoom, prevZoom, closestZoom } from './viewport';
 
 describe('viewport math', () => {
     test('screenToPixel + pixelToScreen round-trip at every zoom', () => {
@@ -32,5 +32,12 @@ describe('viewport math', () => {
         expect(nextZoom(32)).toBe(32);
         expect(prevZoom(2)).toBe(1);
         expect(prevZoom(1)).toBe(1);
+    });
+
+    test('closestZoom snaps a continuous scale to the nearest ladder step', () => {
+        expect(closestZoom(0.3)).toBe(1);
+        expect(closestZoom(3.5)).toBe(4);
+        expect(closestZoom(20)).toBe(24);
+        expect(closestZoom(1000)).toBe(32);
     });
 });

@@ -22,8 +22,8 @@ Together those let the editor be both correct (no surprise colour shifts at enco
 | Colour depth | Picker UI is full 8-bit, but every colour is snapped to top-4-bits-per-channel (RGBA4444 → 16 levels per channel, ~4096 colours, 16 alpha levels) before storage. Eyedropper also returns snapped values. |
 | Tools (v1) | Pencil (size: 1/2/3/4/8 px), eraser (same size scale), flood fill (4-connected), eyedropper. No line/rect/selection in v1. |
 | Undo/redo | Per-stroke history, cap 50. Stored as before/after dirty-rect patches (not full snapshots). `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`. |
-| Zoom | Integer steps `1, 2, 4, 8, 16, 24, 32`. `Ctrl/Cmd+wheel` zooms toward the cursor. Keys `+`/`-` step. Toolbar buttons for explicit zoom in/out/100%/Fit. |
-| Pan | Middle-mouse drag or `Space+drag`. Pan offset is in pixel-space (invariant under zoom changes). |
+| Zoom | Integer steps `1, 2, 4, 8, 16, 24, 32`. `Ctrl/Cmd+wheel` (and trackpad pinch: ctrl-wheel in Chromium/Firefox, `gesture*` events in Safari) zooms toward the cursor. Keys `+`/`-` step. Toolbar buttons for explicit zoom in/out/100%/Fit. |
+| Pan | Plain wheel / two-finger trackpad scroll, middle-mouse drag, or `Space+drag` (the trackpad drag-pan). Pan offset is in pixel-space (invariant under zoom changes). |
 | Grid + numbers overlay | Auto by zoom (see thresholds table below). Manual toggles override. |
 | Layout | Vertical tool rail (~44 px) on the left, canvas filling the remainder, colour panel as a bottom strip. |
 | Canvas tech | Two stacked `<canvas>` elements (pixels + overlay), 2D context. No WebGL, no SVG. `image-rendering: pixelated` plus `imageSmoothingEnabled = false`. |
@@ -228,7 +228,10 @@ In `SpriteEditor`:
 - `pointerdown` on canvas → `setPointerCapture`; left button starts the active tool; middle button starts pan.
 - `pointermove` → if drawing, route to the active stroke; if panning, mutate `spriteEditorStore.pan`.
 - `pointerup` → commit the stroke (if any); release capture.
-- `wheel` with `ctrlKey || metaKey` → zoom toward cursor (anchored zoom): compute the pixel under the cursor at the old zoom, step to the next zoom level in the discrete ladder, set `pan` so that pixel stays under the cursor. Without ctrl/meta the event is *not* preventDefault'd, so a vertical-scrolling parent still scrolls if present.
+- Wheel/gesture listeners are attached to the canvas cell only (the tool rail and colour panel scroll natively), and zoom anchors are measured against that cell's rect.
+- `wheel` with `ctrlKey || metaKey` → zoom toward cursor (anchored zoom): compute the pixel under the cursor at the old zoom, step to the next zoom level in the discrete ladder, set `pan` so that pixel stays under the cursor. Deltas accumulate in 50-unit steps so trackpad pinches (small deltas) step smoothly. Without ctrl/meta the wheel pans (two-finger trackpad scroll).
+- Safari `gesturestart/gesturechange/gestureend` → preventDefault (stops page zoom) and snap `startZoom × scale` to the nearest ladder step (`closestZoom`), anchored at the gesture point. Ctrl-wheel is ignored while a gesture is active.
+- Pan start (middle button, or `Space` + left button) is detected in a root `pointerdown` *capture* handler that stops propagation, so the canvas never begins a stroke. Pan move/end listen on `window` `pointermove`/`pointerup`/`pointercancel`; window `blur` clears the Space state.
 - `wheel` without modifier on the canvas itself: no-op (we don't pan via wheel; pan is explicit).
 - Keys (canvas focused or `<SpriteEditor>` focused): `+`/`-` zoom step, `[`/`]` pencil size step, `b/e/g/i` tool switch (matches Aseprite/Photoshop: `b`rush, `e`raser, `g` fill bucket, `i` eyedropper), `Space+drag` pan, `Ctrl/Cmd+Z` undo, `Ctrl/Cmd+Shift+Z` redo.
 
