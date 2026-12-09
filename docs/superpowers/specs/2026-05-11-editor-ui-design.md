@@ -101,7 +101,7 @@ tinybit_wasm/
   │    ├─ <EditorPane>        tabs strip + active tab body
   │    │    ├─ <CodeEditor>        // script tab
   │    │    ├─ <AltEditorTab>      // placeholder
-  │    │    └─ <CartridgeTab>      // metadata + sprite/cover slots
+  │    │    └─ <CartridgeTab>      // metadata + cover slot
   │    └─ <PanelSplitter direction="vertical">
   │         ├─ <CanvasPane>
   │         └─ <ConsolePane>
@@ -112,7 +112,7 @@ tinybit_wasm/
 | `Toolbar` | engine state (`idle`/`running`/`error`), `sketch.script` (for the disabled-when-empty rule) | `play()` / `stop()` / `download()` | Play is pink-filled when idle, ring-outlined while running; disabled when script is empty. Status pill on the right ("Idle", "Running", "Crashed — click to reset"). |
 | `EditorPane` | `ui.activeTab` | `ui.activeTab` | Pure tab switcher. No engine knowledge. |
 | `CodeEditor` | `sketch.script` | `sketch.script` (every CM6 onChange, no debounce here) | One CM6 instance, mounted once. Theme & extensions assembled at construction; re-mounted only when theme tokens change (test-only path). Debouncing happens in `state/persist.ts` — the React store is always live. |
-| `CartridgeTab` | `sketch.{title,author,cover,sprite}` | same setters | Cover & sprite slots accept drag-drop and click-to-pick. Both validate as 128×128 PNG client-side; size + filename echoed back; thumb shown. |
+| `CartridgeTab` | `sketch.{title,author,cover}` | same setters | Cover slot accepts click-to-pick, validated as 128×128 PNG client-side; size echoed back; thumb shown. The spritesheet upload moved to the spritesheet editor's tool rail (see spritesheet-editor-design). |
 | `AltEditorTab` | — | — | Centered placeholder `<div>Alternative editor — coming soon</div>`. |
 | `CanvasPane` | imperative subscription to `frameLoop` | — | Wraps a `<canvas width=128 height=128 style="image-rendering: pixelated">` in a square aspect-ratio container scaled to its parent. Subscribes on mount, unsubscribes on unmount. |
 | `ConsolePane` | `consoleStore.{lines,filters}` | `consoleStore.clear()` / `setFilter()` | Auto-scrolls when scrolled to bottom; freezes when the user scrolls up. Filter chips: `log` / `warn` / `error` / `engine`. Resize handle on the top edge (managed by the parent `PanelSplitter`). |

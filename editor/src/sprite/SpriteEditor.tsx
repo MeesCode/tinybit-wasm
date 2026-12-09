@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ToolRail } from './ToolRail';
 import { ColorPanel } from './ColorPanel';
 import { PixelCanvas, type PointerCb } from './PixelCanvas';
@@ -6,7 +6,9 @@ import { useSketchStore } from '../state/sketchStore';
 import { useSpriteEditorStore, type Tool, type PencilSize } from '../state/spriteEditorStore';
 import { stampBrush, drawLine, floodFill, readPixel } from './tools';
 import { nextZoom, prevZoom, closestZoom, type Zoom } from './viewport';
-import { encodePixelsToPng } from './png';
+import { encodePixelsToPng, decodePngToPixels } from './png';
+import { readPngSize } from '../lib/png';
+import { SpriteUploadDialog } from './SpriteUploadDialog';
 
 const root: CSSProperties = {
     display: 'grid',
@@ -29,6 +31,8 @@ export function SpriteEditor() {
     const lastMoveRef = useRef<{ x: number; y: number } | null>(null);
     const baselineRef = useRef<Uint8Array | null>(null);
     const dirtyRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+    const [pendingUpload, setPendingUpload] = useState<{ bytes: Uint8Array; filename: string } | null>(null);
+    const [uploadError, setUploadError] = useState<string | null>(null);
 
     useEffect(() => {
         const s = useSketchStore.getState();
@@ -261,6 +265,35 @@ export function SpriteEditor() {
         }
     }
 
+    function handleUpload(bytes: Uint8Array, filename: string) {
+        const size = readPngSize(bytes);
+        if (!size) { setUploadError(`${filename} is not a PNG image.`); return; }
+        if (size.width !== 128 || size.height !== 128) {
+            setUploadError(`The spritesheet must be exactly 128×128 pixels; ${filename} is ${size.width}×${size.height}.`);
+            return;
+        }
+        setPendingUpload({ bytes, filename });
+    }
+
+    async function confirmUpload() {
+        const pending = pendingUpload;
+        setPendingUpload(null);
+        if (!pending) return;
+        let decoded: Uint8Array;
+        try {
+            // Copy: decoders may hand back a view with a non-zero byteOffset, and the
+            // stroke/undo code assumes spritePixels owns its whole buffer.
+            decoded = new Uint8Array((await decodePngToPixels(pending.bytes)).pixels);
+        } catch (e) {
+            setUploadError(`Could not read ${pending.filename}: ${e instanceof Error ? e.message : String(e)}`);
+            return;
+        }
+        const current = useSketchStore.getState().spritePixels;
+        const before = current ? new Uint8Array(current) : new Uint8Array(128 * 128 * 4);
+        useSpriteEditorStore.getState().pushPatch({ rect: { x: 0, y: 0, w: 128, h: 128 }, before, after: new Uint8Array(decoded) });
+        useSketchStore.setState({ sprite: pending.bytes, spritePixels: decoded });
+    }
+
     function handleKey(e: React.KeyboardEvent<HTMLDivElement>) {
         const ed = useSpriteEditorStore.getState();
         switch (e.key) {
@@ -294,9 +327,14 @@ export function SpriteEditor() {
 
     return (
         <div ref={rootRef} tabIndex={0} style={root} onKeyDown={handleKey} onPointerDownCapture={onPointerDownCapture} onContextMenu={(e) => e.preventDefault()}>
-            <div style={railCell}><ToolRail /></div>
+            <div style={railCell}><ToolRail onUpload={handleUpload} /></div>
             <div ref={canvasCellRef} style={canvasCell}><PixelCanvas onPointer={handlePointer} /></div>
             <div style={bottomCell}><ColorPanel /></div>
+            {pendingUpload && (
+                <SpriteUploadDialog mode="confirm" filename={pendingUpload.filename}
+                    onReplace={() => void confirmUpload()} onCancel={() => setPendingUpload(null)} />
+            )}
+            {uploadError && <SpriteUploadDialog mode="error" message={uploadError} onClose={() => setUploadError(null)} />}
         </div>
     );
 }

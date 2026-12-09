@@ -1,6 +1,6 @@
-import type { CSSProperties } from 'react';
+import { useRef, type CSSProperties, type ChangeEvent } from 'react';
 import type { IconType } from 'react-icons';
-import { FaPencil, FaEraser, FaFillDrip, FaEyeDropper } from 'react-icons/fa6';
+import { FaPencil, FaEraser, FaFillDrip, FaEyeDropper, FaFileImport } from 'react-icons/fa6';
 import { useSpriteEditorStore, type Tool, type PencilSize } from '../state/spriteEditorStore';
 import { nextZoom, prevZoom } from './viewport';
 
@@ -27,8 +27,23 @@ function prevSize(s: PencilSize): PencilSize {
     return SIZES[Math.max(i - 1, 0)];
 }
 
-export function ToolRail() {
+export interface ToolRailProps {
+    /** Called with the raw bytes of a file picked via the upload button. */
+    onUpload?(bytes: Uint8Array, filename: string): void;
+}
+
+export function ToolRail({ onUpload }: ToolRailProps = {}) {
     const { tool, pencilSize, zoom, setTool, setPencilSize, setZoom } = useSpriteEditorStore();
+    const fileRef = useRef<HTMLInputElement | null>(null);
+
+    const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
+        const input = e.target;
+        const f = input.files?.[0];
+        // Reset so picking the same file again still fires a change event.
+        input.value = '';
+        if (!f || !onUpload) return;
+        onUpload(new Uint8Array(await f.arrayBuffer()), f.name);
+    };
 
     const toolBtn = (id: Tool, label: string, Icon: IconType) => {
         const active = tool === id;
@@ -53,6 +68,15 @@ export function ToolRail() {
             <button type="button" aria-label="Zoom in"  onClick={() => setZoom(nextZoom(zoom))} style={btnStyle(false)}>+</button>
             <div style={{ fontSize: 11, color: '#181820' }}>{zoom}×</div>
             <button type="button" aria-label="Zoom out" onClick={() => setZoom(prevZoom(zoom))} style={btnStyle(false)}>−</button>
+            {onUpload && (
+                <>
+                    <div style={dividerStyle} />
+                    <button type="button" aria-label="Upload spritesheet" title="Upload spritesheet (128×128 PNG)" onClick={() => fileRef.current?.click()} style={btnStyle(false)}>
+                        <FaFileImport size={ICON_SIZE} color={BRAND} aria-hidden />
+                    </button>
+                    <input ref={fileRef} type="file" accept="image/png" data-testid="sprite-input" style={{ display: 'none' }} onChange={(e) => void onFile(e)} />
+                </>
+            )}
         </div>
     );
 }

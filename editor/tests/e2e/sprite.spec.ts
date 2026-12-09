@@ -103,3 +103,38 @@ test.describe('spritesheet editor on a 2× display', () => {
     });
 });
 
+test.describe('spritesheet upload', () => {
+    test.beforeEach(async () => {
+        test.skip(!existsSync(WASM_PATH), 'WASM not built — run scripts/build.sh first');
+    });
+
+    test('upload button replaces the sheet after confirming', async ({ page }) => {
+        await page.goto('/');
+        await page.waitForFunction(() => 'useSketchStore' in window);
+        await page.getByRole('tab', { name: /spritesheet/i }).click();
+
+        const fixture = join(__dirname, '..', 'fixtures', 'sprite-128.png');
+        await page.getByTestId('sprite-input').setInputFiles(fixture);
+        const dialog = page.getByRole('dialog', { name: /replace spritesheet/i });
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
+        await expect(dialog).toBeHidden();
+
+        const hasSprite = await page.evaluate(() =>
+            // @ts-expect-error — exposed via App.tsx in dev mode
+            window.useSketchStore.getState().sprite !== null);
+        expect(hasSprite).toBe(true);
+    });
+
+    test('wrong-size PNG shows an error and changes nothing', async ({ page }) => {
+        await page.goto('/');
+        await page.waitForFunction(() => 'useSketchStore' in window);
+        await page.getByRole('tab', { name: /spritesheet/i }).click();
+        // A 1×1 PNG.
+        const tiny = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
+        await page.getByTestId('sprite-input').setInputFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: tiny });
+        await expect(page.getByRole('alertdialog')).toContainText('tiny.png is 1×1');
+        await expect(page.getByRole('dialog', { name: /replace spritesheet/i })).toHaveCount(0);
+    });
+});
+

@@ -49,21 +49,8 @@ function AssetSlot({ label, bytes, onPick, error, inputTestId }: SlotProps) {
 }
 
 export function CartridgeTab() {
-    const { title, author, sprite, cover, setTitle, setAuthor, setSpriteFromPng, setCover } = useSketchStore();
-    const [spriteErr, setSpriteErr] = useState<string | null>(null);
+    const { title, author, cover, setTitle, setAuthor, setCover } = useSketchStore();
     const [coverErr,  setCoverErr]  = useState<string | null>(null);
-
-    const handleSprite = async (raw: Uint8Array) => {
-        const size = readPngSize(raw);
-        if (!size) { setSpriteErr('Not a valid PNG.'); return; }
-        if (size.width !== 128 || size.height !== 128) {
-            setSpriteErr(`Must be 128×128 (got ${size.width}×${size.height}).`);
-            return;
-        }
-        setSpriteErr(null);
-        try { await setSpriteFromPng(raw); }
-        catch (e) { setSpriteErr((e as Error).message); }
-    };
 
     const handleCover = (raw: Uint8Array) => {
         const size = readPngSize(raw);
@@ -87,13 +74,9 @@ export function CartridgeTab() {
                 Author
                 <input style={inputStyle} value={author} maxLength={63} onChange={(e) => setAuthor(e.target.value)} aria-label="Author" />
             </label>
-            <AssetSlot
-                label="Spritesheet"
-                bytes={sprite}
-                onPick={(b) => void handleSprite(b)}
-                error={spriteErr}
-                inputTestId="sprite-input"
-            />
+            <div style={{ ...fieldStyle, fontWeight: 400 }}>
+                To replace the spritesheet with a PNG from your computer, use the upload button in the spritesheet tab.
+            </div>
             <AssetSlot
                 label="Cover image"
                 bytes={cover}

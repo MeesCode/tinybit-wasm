@@ -25,6 +25,7 @@ Together those let the editor be both correct (no surprise colour shifts at enco
 | Zoom | Integer steps `1, 2, 4, 8, 16, 24, 32`. `Ctrl/Cmd+wheel` (and trackpad pinch: ctrl-wheel in Chromium/Firefox, `gesture*` events in Safari) zooms toward the cursor. Keys `+`/`-` step. Toolbar buttons for explicit zoom in/out/100%/Fit. |
 | Pan | Plain wheel / two-finger trackpad scroll, middle-mouse drag, or `Space+drag` (the trackpad drag-pan). Pan offset is in pixel-space (invariant under zoom changes). |
 | Grid + numbers overlay | Auto by zoom (see thresholds table below). Manual toggles override. |
+| Upload | Tool-rail button (`FaFileImport`, hidden `<input type=file accept=image/png>`, `data-testid=sprite-input`). Only a 128×128 PNG is accepted (checked from the IHDR via `readPngSize`); anything else shows an error dialog and changes nothing. A valid file opens a "Replace spritesheet?" confirm (`SpriteUploadDialog`); on Replace the sheet is decoded, pushed to undo history as one full-sheet patch, and written to `sketchStore.{sprite, spritePixels}`. This replaces the spritesheet slot that used to live in the Cartridge tab. |
 | Layout | Vertical tool rail (~44 px) on the left, canvas filling the remainder, colour panel as a bottom strip. |
 | Canvas tech | Two stacked `<canvas>` elements (pixels + overlay), 2D context. No WebGL, no SVG. `image-rendering: pixelated` plus `imageSmoothingEnabled = false`. |
 | Persistence | Tool/colour/recent prefs persist in `tinybit-editor/sprite-ui/v1` (small key). Pixel data persists via the existing `tinybit-editor/sketch/v1` PNG (decoded once on boot). Zoom/pan/undo are session-only. |
@@ -53,7 +54,8 @@ tinybit-wasm/
     │   └── AltEditorTab.tsx                        # rewritten: renders <SpriteEditor>
     ├── sprite/                                      # NEW
     │   ├── SpriteEditor.tsx                        # layout shell + keyboard wiring
-    │   ├── ToolRail.tsx                            # left rail: tools, size, zoom, overlay toggles
+    │   ├── ToolRail.tsx                            # left rail: tools, size, zoom, overlay toggles, upload
+    │   ├── SpriteUploadDialog.tsx                  # replace-confirm + wrong-size error dialogs
     │   ├── ColorPanel.tsx                          # bottom strip: HSV + alpha + hex + recents
     │   ├── PixelCanvas.tsx                         # pixel canvas + overlay canvas + pointer handling
     │   ├── viewport.ts                             # zoom/pan math, screen↔pixel

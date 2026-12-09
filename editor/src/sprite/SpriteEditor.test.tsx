@@ -1,5 +1,6 @@
-import { describe, test, expect, beforeEach } from 'vitest';
-import { render, fireEvent, act } from '@testing-library/react';
+import { describe, test, expect, beforeEach, vi } from 'vitest';
+import { render, fireEvent, act, screen } from '@testing-library/react';
+import { encodePixelsToPng } from './png';
 import { SpriteEditor } from './SpriteEditor';
 import { useSketchStore } from '../state/sketchStore';
 import { useSpriteEditorStore } from '../state/spriteEditorStore';
@@ -83,3 +84,88 @@ describe('<SpriteEditor>', () => {
         expect(useSpriteEditorStore.getState().pan).toEqual({ x: -10, y: 5 });
     });
 });
+
+// Minimal IHDR-only PNG: readPngSize sees the dimensions; nothing else is valid.
+function ihdrOnlyPngBytes(w: number, h: number): Uint8Array {
+    const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    const ihdr = [0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52];
+    const wb = [(w >>> 24) & 0xff, (w >>> 16) & 0xff, (w >>> 8) & 0xff, w & 0xff];
+    const hb = [(h >>> 24) & 0xff, (h >>> 16) & 0xff, (h >>> 8) & 0xff, h & 0xff];
+    return Uint8Array.from([...sig, ...ihdr, ...wb, ...hb, 8, 6, 0, 0, 0, 0, 0, 0, 0]);
+}
+
+function fileFrom(bytes: Uint8Array, name: string): File {
+    // pngjs output can be a Buffer-pool view with a non-zero byteOffset; copy to a fresh buffer.
+    const ab = bytes.slice().buffer;
+    const f = new File([new Uint8Array(ab) as BlobPart], name, { type: 'image/png' });
+    Object.defineProperty(f, 'arrayBuffer', { value: () => Promise.resolve(ab) });
+    return f;
+}
+
+async function solidPng(r: number, g: number, b: number): Promise<Uint8Array> {
+    const px = new Uint8Array(128 * 128 * 4);
+    for (let i = 0; i < px.length; i += 4) { px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255; }
+    return encodePixelsToPng(px);
+}
+
+describe('<SpriteEditor> spritesheet upload', () => {
+    test('a valid 128×128 PNG asks for confirmation, then replaces the sheet', async () => {
+        const { container } = render(<SpriteEditor />);
+        const input = container.querySelector('[data-testid="sprite-input"]') as HTMLInputElement;
+        fireEvent.change(input, { target: { files: [fileFrom(await solidPng(255, 0, 0), 'red.png')] } });
+
+        await screen.findByRole('dialog', { name: /replace spritesheet/i });
+        expect(useSketchStore.getState().spritePixels!.some((b) => b !== 0)).toBe(false);
+
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Replace' })); });
+        await vi.waitFor(() => {
+            const px = useSketchStore.getState().spritePixels!;
+            expect([px[0], px[1], px[2], px[3]]).toEqual([255, 0, 0, 255]);
+        });
+        expect(useSketchStore.getState().sprite).not.toBeNull();
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    test('Cancel leaves the current sheet untouched', async () => {
+        const { container } = render(<SpriteEditor />);
+        const input = container.querySelector('[data-testid="sprite-input"]') as HTMLInputElement;
+        fireEvent.change(input, { target: { files: [fileFrom(await solidPng(0, 255, 0), 'green.png')] } });
+        await screen.findByRole('dialog', { name: /replace spritesheet/i });
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(useSketchStore.getState().spritePixels!.some((b) => b !== 0)).toBe(false);
+        expect(useSketchStore.getState().sprite).toBeNull();
+    });
+
+    test('the replacement can be undone with Ctrl+Z', async () => {
+        const { container } = render(<SpriteEditor />);
+        const root = container.firstChild as HTMLElement;
+        const input = container.querySelector('[data-testid="sprite-input"]') as HTMLInputElement;
+        fireEvent.change(input, { target: { files: [fileFrom(await solidPng(0, 0, 255), 'blue.png')] } });
+        await screen.findByRole('dialog', { name: /replace spritesheet/i });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Replace' })); });
+        await vi.waitFor(() => expect(useSketchStore.getState().spritePixels![2]).toBe(255));
+
+        fireEvent.keyDown(root, { key: 'z', ctrlKey: true });
+        expect(useSketchStore.getState().spritePixels!.some((b) => b !== 0)).toBe(false);
+    });
+
+    test('a 64×64 PNG is rejected with an error and no confirmation', async () => {
+        const { container } = render(<SpriteEditor />);
+        const input = container.querySelector('[data-testid="sprite-input"]') as HTMLInputElement;
+        fireEvent.change(input, { target: { files: [fileFrom(ihdrOnlyPngBytes(64, 64), 'small.png')] } });
+        await screen.findByText(/must be exactly 128×128 pixels; small\.png is 64×64/i);
+        expect(screen.queryByRole('dialog', { name: /replace spritesheet/i })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(useSketchStore.getState().sprite).toBeNull();
+    });
+
+    test('a non-PNG file is rejected', async () => {
+        const { container } = render(<SpriteEditor />);
+        const input = container.querySelector('[data-testid="sprite-input"]') as HTMLInputElement;
+        fireEvent.change(input, { target: { files: [fileFrom(new TextEncoder().encode('hello'), 'notes.txt')] } });
+        await screen.findByText(/notes\.txt is not a PNG image/i);
+    });
+});
+

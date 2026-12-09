@@ -22,9 +22,12 @@ test('encode + play paints a non-empty canvas', async ({ page }) => {
 
     await page.goto('/');
 
-    // Switch to cartridge tab; upload sprite + cover.
-    await page.getByRole('tab', { name: /cartridge/i }).click();
+    // Upload the sprite from the spritesheet tab (confirming the replace prompt),
+    // then the cover from the cartridge tab.
+    await page.getByRole('tab', { name: /spritesheet/i }).click();
     await page.getByTestId('sprite-input').setInputFiles(join(__dirname, '..', 'fixtures', 'sprite-128.png'));
+    await page.getByRole('button', { name: 'Replace', exact: true }).click();
+    await page.getByRole('tab', { name: /cartridge/i }).click();
     await page.getByTestId('cover-input').setInputFiles(join(__dirname, '..', 'fixtures', 'cover-128.png'));
 
     // Replace the default script with one that lights pixel (10,10).
