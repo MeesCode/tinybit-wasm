@@ -9,7 +9,6 @@ import { nextZoom, prevZoom, closestZoom, type Zoom } from './viewport';
 import { encodePixelsToPng, decodePngToPixels } from './png';
 import { readPngSize } from '../lib/png';
 import { SpriteUploadDialog } from './SpriteUploadDialog';
-import { encodeLosslessPng } from './losslessPng';
 
 const root: CSSProperties = {
     display: 'grid',
@@ -297,9 +296,7 @@ export function SpriteEditor() {
 
     async function handleDownload() {
         const { spritePixels, title } = useSketchStore.getState();
-        // Encode from the live pixel buffer so the file includes strokes the
-        // debounced PNG re-encode hasn't caught up with yet.
-        const png = await encodeLosslessPng(spritePixels ?? new Uint8Array(128 * 128 * 4), 128, 128);
+        const png = await encodePixelsToPng(spritePixels ?? new Uint8Array(128 * 128 * 4));
         const safe = title.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
         const url = URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' }));
         const a = document.createElement('a');
