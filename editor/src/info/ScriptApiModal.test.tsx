@@ -80,7 +80,7 @@ describe('ScriptApiModal — entry rendering', () => {
     it('omits parameters/example/tip blocks when the entry does not provide them', () => {
         open();
         fireEvent.click(screen.getByRole('tab', { name: /^Drawing\b/ }));
-        const card = screen.getByText('duplicate').closest('article')!;
+        const card = screen.getByText('oval').closest('article')!;
         expect(within(card).queryByText(/parameters/i)).toBeNull();
         expect(within(card).queryByText(/example/i)).toBeNull();
         expect(within(card).queryByText(/^tip$/i)).toBeNull();

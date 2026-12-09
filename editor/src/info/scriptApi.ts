@@ -88,7 +88,9 @@ export const SCRIPT_API_SECTIONS: ApiSection[] = [
             {
                 name: 'duplicate',
                 signature: 'duplicate(sx, sy, sw, sh, tx, ty, tw, th[, rotation])',
-                description: 'Copy a rectangle of the display back to the display. Handy for motion trails or repeating patterns.',
+                description: 'Copy a rectangle of the display back to the display. Handy for scrolling, slide transitions, motion trails, or repeating patterns.',
+                tip: 'Source and target may overlap: unscaled copies without rotation move the pixels exactly, so you can shift most of the screen by a few pixels per frame. Fully transparent pixels (e.g. areas cleared with cls()) are not copied over what is already there.',
+                example: '-- slide the whole screen 4 pixels to the right\nduplicate(0, 0, 124, 128, 4, 0, 124, 128)',
             },
             {
                 name: 'line',
