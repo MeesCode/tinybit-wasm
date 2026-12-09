@@ -9,6 +9,7 @@ import { nextZoom, prevZoom, closestZoom, type Zoom } from './viewport';
 import { encodePixelsToPng, decodePngToPixels } from './png';
 import { readPngSize } from '../lib/png';
 import { SpriteUploadDialog } from './SpriteUploadDialog';
+import { encodeLosslessPng } from './losslessPng';
 
 const root: CSSProperties = {
     display: 'grid',
@@ -294,6 +295,22 @@ export function SpriteEditor() {
         useSketchStore.setState({ sprite: pending.bytes, spritePixels: decoded });
     }
 
+    async function handleDownload() {
+        const { spritePixels, title } = useSketchStore.getState();
+        // Encode from the live pixel buffer so the file includes strokes the
+        // debounced PNG re-encode hasn't caught up with yet.
+        const png = await encodeLosslessPng(spritePixels ?? new Uint8Array(128 * 128 * 4), 128, 128);
+        const safe = title.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
+        const url = URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = safe ? `${safe}-spritesheet.png` : 'spritesheet.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
     function handleKey(e: React.KeyboardEvent<HTMLDivElement>) {
         const ed = useSpriteEditorStore.getState();
         switch (e.key) {
@@ -327,7 +344,7 @@ export function SpriteEditor() {
 
     return (
         <div ref={rootRef} tabIndex={0} style={root} onKeyDown={handleKey} onPointerDownCapture={onPointerDownCapture} onContextMenu={(e) => e.preventDefault()}>
-            <div style={railCell}><ToolRail onUpload={handleUpload} /></div>
+            <div style={railCell}><ToolRail onUpload={handleUpload} onDownload={() => void handleDownload()} /></div>
             <div ref={canvasCellRef} style={canvasCell}><PixelCanvas onPointer={handlePointer} /></div>
             <div style={bottomCell}><ColorPanel /></div>
             {pendingUpload && (

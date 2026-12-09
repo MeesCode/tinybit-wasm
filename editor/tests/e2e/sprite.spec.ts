@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { existsSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -120,10 +120,10 @@ test.describe('spritesheet upload', () => {
         await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
         await expect(dialog).toBeHidden();
 
-        const hasSprite = await page.evaluate(() =>
+        // The dialog closes right away; decoding the PNG finishes asynchronously.
+        await expect.poll(() => page.evaluate(() =>
             // @ts-expect-error — exposed via App.tsx in dev mode
-            window.useSketchStore.getState().sprite !== null);
-        expect(hasSprite).toBe(true);
+            window.useSketchStore.getState().sprite !== null)).toBe(true);
     });
 
     test('wrong-size PNG shows an error and changes nothing', async ({ page }) => {
@@ -135,6 +135,33 @@ test.describe('spritesheet upload', () => {
         await page.getByTestId('sprite-input').setInputFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: tiny });
         await expect(page.getByRole('alertdialog')).toContainText('tiny.png is 1×1');
         await expect(page.getByRole('dialog', { name: /replace spritesheet/i })).toHaveCount(0);
+    });
+
+    test('download button saves the current sheet as a lossless 128×128 PNG', async ({ page }) => {
+        await page.goto('/');
+        await page.waitForFunction(() => 'useSketchStore' in window);
+        await page.getByRole('tab', { name: /spritesheet/i }).click();
+        await page.evaluate(() => {
+            const px = new Uint8Array(128 * 128 * 4);
+            px.set([255, 0, 77, 255], (3 * 128 + 5) * 4); // opaque red at (5,3)
+            px.set([68, 0, 0, 204], (3 * 128 + 6) * 4);   // translucent: canvas.toBlob would round this to 67
+            // @ts-expect-error — exposed via App.tsx in dev mode
+            window.useSketchStore.setState({ spritePixels: px, title: 'My Game' });
+        });
+
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.getByRole('button', { name: 'Download spritesheet' }).click(),
+        ]);
+        expect(download.suggestedFilename()).toBe('My_Game-spritesheet.png');
+        const bytes = readFileSync((await download.path())!);
+        const { PNG } = await import('pngjs');
+        const png = PNG.sync.read(bytes);
+        expect([png.width, png.height]).toEqual([128, 128]);
+        const o = (3 * 128 + 5) * 4;
+        expect([...png.data.subarray(o, o + 4)]).toEqual([255, 0, 77, 255]);
+        expect([...png.data.subarray(o + 4, o + 8)]).toEqual([68, 0, 0, 204]);
+        expect(bytes.length).toBeLessThan(2000); // compressed
     });
 });
 

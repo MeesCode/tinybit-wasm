@@ -1,6 +1,6 @@
 import { useRef, type CSSProperties, type ChangeEvent } from 'react';
 import type { IconType } from 'react-icons';
-import { FaPencil, FaEraser, FaFillDrip, FaEyeDropper, FaFileImport } from 'react-icons/fa6';
+import { FaPencil, FaEraser, FaFillDrip, FaEyeDropper, FaFileImport, FaFileExport } from 'react-icons/fa6';
 import { useSpriteEditorStore, type Tool, type PencilSize } from '../state/spriteEditorStore';
 import { nextZoom, prevZoom } from './viewport';
 
@@ -30,9 +30,11 @@ function prevSize(s: PencilSize): PencilSize {
 export interface ToolRailProps {
     /** Called with the raw bytes of a file picked via the upload button. */
     onUpload?(bytes: Uint8Array, filename: string): void;
+    /** Called when the user asks to download the current spritesheet. */
+    onDownload?(): void;
 }
 
-export function ToolRail({ onUpload }: ToolRailProps = {}) {
+export function ToolRail({ onUpload, onDownload }: ToolRailProps = {}) {
     const { tool, pencilSize, zoom, setTool, setPencilSize, setZoom } = useSpriteEditorStore();
     const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -68,14 +70,19 @@ export function ToolRail({ onUpload }: ToolRailProps = {}) {
             <button type="button" aria-label="Zoom in"  onClick={() => setZoom(nextZoom(zoom))} style={btnStyle(false)}>+</button>
             <div style={{ fontSize: 11, color: '#181820' }}>{zoom}×</div>
             <button type="button" aria-label="Zoom out" onClick={() => setZoom(prevZoom(zoom))} style={btnStyle(false)}>−</button>
+            {(onUpload || onDownload) && <div style={dividerStyle} />}
             {onUpload && (
                 <>
-                    <div style={dividerStyle} />
                     <button type="button" aria-label="Upload spritesheet" title="Upload spritesheet (128×128 PNG)" onClick={() => fileRef.current?.click()} style={btnStyle(false)}>
                         <FaFileImport size={ICON_SIZE} color={BRAND} aria-hidden />
                     </button>
                     <input ref={fileRef} type="file" accept="image/png" data-testid="sprite-input" style={{ display: 'none' }} onChange={(e) => void onFile(e)} />
                 </>
+            )}
+            {onDownload && (
+                <button type="button" aria-label="Download spritesheet" title="Download spritesheet (128×128 PNG)" onClick={onDownload} style={btnStyle(false)}>
+                    <FaFileExport size={ICON_SIZE} color={BRAND} aria-hidden />
+                </button>
             )}
         </div>
     );
