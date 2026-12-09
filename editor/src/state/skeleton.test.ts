@@ -6,6 +6,13 @@ describe('SKELETON_SCRIPT', () => {
         expect(SKELETON_SCRIPT).toMatch(/function\s+_draw\s*\(/);
         expect(SKELETON_SCRIPT).toMatch(/hello,\s*world/);
     });
+
+    test('indents with two spaces, matching the editor indent unit', () => {
+        const indents = SKELETON_SCRIPT.split('\n').map((l) => /^( *)\S/.exec(l)?.[1].length).filter((n) => n);
+        expect(indents.length).toBeGreaterThan(0);
+        expect(indents.every((n) => n === 2)).toBe(true);
+        expect(SKELETON_SCRIPT).not.toMatch(/\t/);
+    });
 });
 
 describe('isUntouchedSkeleton', () => {
@@ -19,6 +26,10 @@ describe('isUntouchedSkeleton', () => {
 
     test('returns true for the literal untouched skeleton', () => {
         expect(isUntouchedSkeleton(base)).toBe(true);
+    });
+
+    test('returns true for the legacy 4-space-indented skeleton', () => {
+        expect(isUntouchedSkeleton({ ...base, script: SKELETON_SCRIPT.replace(/^  /gm, '    ') })).toBe(true);
     });
 
     test('returns false when the script differs', () => {
