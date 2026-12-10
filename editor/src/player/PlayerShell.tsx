@@ -1,7 +1,7 @@
-import { useState, type CSSProperties, type Ref } from 'react';
+import { useCallback, useState, type CSSProperties, type Ref } from 'react';
 import { FaArrowRotateLeft, FaXmark } from 'react-icons/fa6';
-import { shellLayout, PLAYER_BUTTONS, PLAYER_BUTTON_IDX, type PlayerButton } from './shellLayout';
-import { usePointerButton } from './usePointerButton';
+import { shellLayout, PLAYER_BUTTONS, PLAYER_BUTTON_IDX, dpadButtonAt, abButtonAt, type PlayerButton } from './shellLayout';
+import { useTouchZone, type ZoneRect } from './useTouchZone';
 
 export interface PlayerShellProps {
     canvasRef:   Ref<HTMLCanvasElement>;
@@ -89,30 +89,63 @@ function rectStyle(r: { left: number; top: number; width: number; height: number
     };
 }
 
-function Hitbox({ name, onSetButton }: { name: PlayerButton; onSetButton(idx: number, pressed: boolean): void }) {
-    const [pressed, setPressed] = useState(false);
-    const handlers = usePointerButton((p) => {
-        setPressed(p);
-        onSetButton(PLAYER_BUTTON_IDX[name], p);
-    });
+const VB = shellLayout.zones.viewBox;
+
+function zoneStyle(z: ZoneRect): CSSProperties {
+    return {
+        position: 'absolute',
+        left:   `${(z.x / VB.width) * 100}%`,
+        top:    `${(z.y / VB.height) * 100}%`,
+        width:  `${(z.width / VB.width) * 100}%`,
+        height: `${(z.height / VB.height) * 100}%`,
+    };
+}
+
+function TouchZone({ label, zone, buttonAt, onChange }: {
+    label: string;
+    zone: ZoneRect;
+    buttonAt(x: number, y: number): PlayerButton | null;
+    onChange(button: PlayerButton, pressed: boolean): void;
+}) {
+    const handlers = useTouchZone(zone, buttonAt, onChange);
     return (
-        <button
-            type="button"
-            aria-label={`${name} button`}
+        <div
+            role="group"
+            aria-label={label}
             {...handlers}
+            style={{ ...zoneStyle(zone), cursor: 'pointer', ...(handlers.style ?? {}) }}
+        />
+    );
+}
+
+/** Visual-only pressed feedback drawn over the painted button. */
+function Highlight({ name, pressed }: { name: PlayerButton; pressed: boolean }) {
+    const round = name === 'a' || name === 'b';
+    return (
+        <div
+            aria-label={`${name} button`}
+            data-pressed={pressed ? 'true' : 'false'}
             style={{
                 ...rectStyle(shellLayout.buttons[name]),
                 background: pressed ? 'rgba(0,0,0,0.30)' : 'transparent',
-                border: 'none',
-                padding: 0,
-                cursor: 'pointer',
-                ...(handlers.style ?? {}),
+                borderRadius: round ? '50%' : 4,
+                pointerEvents: 'none',
             }}
         />
     );
 }
 
 export function PlayerShell({ canvasRef, onSetButton, onExit, onReset }: PlayerShellProps) {
+    const [pressed, setPressed] = useState<ReadonlySet<PlayerButton>>(new Set());
+    const onChange = useCallback((button: PlayerButton, isDown: boolean) => {
+        setPressed((prev) => {
+            const next = new Set(prev);
+            if (isDown) next.add(button); else next.delete(button);
+            return next;
+        });
+        onSetButton(PLAYER_BUTTON_IDX[button], isDown);
+    }, [onSetButton]);
+
     return (
         <div style={wrapStyle} data-route="player">
             <div style={topbarStyle}>
@@ -153,8 +186,10 @@ export function PlayerShell({ canvasRef, onSetButton, onExit, onReset }: PlayerS
                         }}
                     />
                     {PLAYER_BUTTONS.map((name) => (
-                        <Hitbox key={name} name={name} onSetButton={onSetButton} />
+                        <Highlight key={name} name={name} pressed={pressed.has(name)} />
                     ))}
+                    <TouchZone label="D-pad" zone={shellLayout.zones.dpad} buttonAt={dpadButtonAt} onChange={onChange} />
+                    <TouchZone label="A and B buttons" zone={shellLayout.zones.ab} buttonAt={abButtonAt} onChange={onChange} />
                 </div>
             </div>
         </div>
