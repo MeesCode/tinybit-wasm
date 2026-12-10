@@ -36,6 +36,7 @@ const fakeRuntime: Runtime = {
 
 const fakeFrameLoop: FrameLoop = {
     start: vi.fn(() => Promise.resolve()),
+    unlockAudio: vi.fn(),
     stop:  vi.fn(),
     state: () => 'idle',
     onStateChange: () => () => {},
@@ -66,8 +67,21 @@ beforeEach(() => {
 });
 
 describe('PlayerRoute', () => {
+    test('waits for Tap to play before starting, then unlocks audio inside the tap', async () => {
+        render(<PlayerRoute />);
+        const startBtn = await screen.findByRole('button', { name: /tap to play/i });
+        expect(tb.start).not.toHaveBeenCalled();
+        expect(fakeFrameLoop.start).not.toHaveBeenCalled();
+
+        await userEvent.click(startBtn);
+        expect(fakeFrameLoop.unlockAudio).toHaveBeenCalledOnce();
+        await waitFor(() => expect(tb.start).toHaveBeenCalled());
+        expect(screen.queryByRole('button', { name: /tap to play/i })).toBeNull();
+    });
+
     test('boots the engine launcher and configures the host gallery loader', async () => {
         render(<PlayerRoute />);
+        await userEvent.click(await screen.findByRole('button', { name: /tap to play/i }));
         await waitFor(() => expect(tb.start).toHaveBeenCalled());
         // Launcher mode: init was called but no cartridge fed up front.
         expect(tb.init).toHaveBeenCalled();
@@ -83,6 +97,7 @@ describe('PlayerRoute', () => {
 
     test('Reset restarts the engine launcher', async () => {
         render(<PlayerRoute />);
+        await userEvent.click(await screen.findByRole('button', { name: /tap to play/i }));
         await waitFor(() => expect(tb.start).toHaveBeenCalled());
         const startCallsBefore = (tb.start as ReturnType<typeof vi.fn>).mock.calls.length;
         await userEvent.click(screen.getByRole('button', { name: /restart launcher/i }));

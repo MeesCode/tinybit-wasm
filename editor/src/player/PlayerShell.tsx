@@ -1,5 +1,5 @@
 import { useCallback, useState, type CSSProperties, type Ref } from 'react';
-import { FaArrowRotateLeft, FaXmark } from 'react-icons/fa6';
+import { FaArrowRotateLeft, FaXmark, FaPlay } from 'react-icons/fa6';
 import { shellLayout, PLAYER_BUTTONS, PLAYER_BUTTON_IDX, dpadButtonAt, abButtonAt, type PlayerButton } from './shellLayout';
 import { useTouchZone, type ZoneRect } from './useTouchZone';
 
@@ -8,6 +8,8 @@ export interface PlayerShellProps {
     onSetButton(idx: number, pressed: boolean): void;
     onExit():    void;
     onReset():   void;
+    /** When set, a Tap-to-play button covers the screen until pressed. */
+    onStart?():  void;
 }
 
 const TOPBAR_H = 48;
@@ -135,7 +137,7 @@ function Highlight({ name, pressed }: { name: PlayerButton; pressed: boolean }) 
     );
 }
 
-export function PlayerShell({ canvasRef, onSetButton, onExit, onReset }: PlayerShellProps) {
+export function PlayerShell({ canvasRef, onSetButton, onExit, onReset, onStart }: PlayerShellProps) {
     const [pressed, setPressed] = useState<ReadonlySet<PlayerButton>>(new Set());
     const onChange = useCallback((button: PlayerButton, isDown: boolean) => {
         setPressed((prev) => {
@@ -185,6 +187,32 @@ export function PlayerShell({ canvasRef, onSetButton, onExit, onReset }: PlayerS
                             imageRendering: 'pixelated',
                         }}
                     />
+                    {onStart && (
+                        <button
+                            type="button"
+                            aria-label="Tap to play"
+                            onClick={onStart}
+                            autoFocus
+                            style={{
+                                ...rectStyle(shellLayout.screen),
+                                background: 'rgba(0,0,0,0.65)',
+                                color: '#fff',
+                                border: 'none',
+                                outline: 'none', // autofocused so Enter/Space start; the ring just looks odd here
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 12,
+                                fontSize: 18,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <FaPlay size={40} color="#ED225D" aria-hidden />
+                            Tap to play
+                        </button>
+                    )}
                     {PLAYER_BUTTONS.map((name) => (
                         <Highlight key={name} name={name} pressed={pressed.has(name)} />
                     ))}

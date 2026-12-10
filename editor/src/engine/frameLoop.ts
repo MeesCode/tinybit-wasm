@@ -13,6 +13,11 @@ export type FrameLoopState = 'idle' | 'running' | 'error';
 
 export interface FrameLoop {
     start(canvas: HTMLCanvasElement): Promise<void>;
+    /**
+     * Create/resume the AudioContext. Call synchronously from a user gesture
+     * (tap/click handler) before start() when start() itself runs later.
+     */
+    unlockAudio(): void;
     stop(): void;
     state(): FrameLoopState;
     onStateChange(cb: (s: FrameLoopState) => void): () => void;
@@ -100,9 +105,9 @@ export function makeFrameLoop(tb: Tinybit): FrameLoop {
             ctx = canvas.getContext('2d');
             if (!ctx) throw new Error('2d context unavailable');
             imageData = ctx.createImageData(SCREEN_W, SCREEN_H);
-            if (!audioCtx) {
+            if (!workletNode) {
                 try {
-                    audioCtx = new AudioContext({ sampleRate: 22000 });
+                    audioCtx ??= new AudioContext({ sampleRate: 22000 });
                     workletNode = await attachAudioWorklet(audioCtx);
                     workletNode.connect(audioCtx.destination);
                     // Firefox mobile (and Safari) start an AudioContext created
@@ -119,6 +124,14 @@ export function makeFrameLoop(tb: Tinybit): FrameLoop {
             lastTickMs = performance.now();
             accumulatorMs = 0;
             raf = requestAnimationFrame((t) => tick(canvas, t));
+        },
+        unlockAudio() {
+            try {
+                audioCtx ??= new AudioContext({ sampleRate: 22000 });
+                audioCtx.resume().catch(() => {});
+            } catch {
+                audioCtx = null;
+            }
         },
         stop() {
             if (raf) cancelAnimationFrame(raf);

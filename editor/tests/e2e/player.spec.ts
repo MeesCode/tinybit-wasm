@@ -10,6 +10,11 @@ test.describe('player route', () => {
         await expect(page.getByLabel(/^up button$/i)).toBeVisible();
         await expect(page.getByRole('button', { name: /exit player/i })).toBeVisible();
         await expect(page.getByRole('button', { name: /restart launcher/i })).toBeVisible();
+        // Audio needs a user gesture, so the launcher waits behind Tap to play.
+        const tap = page.getByRole('button', { name: /tap to play/i });
+        await expect(tap).toBeVisible();
+        await tap.click();
+        await expect(tap).toBeHidden();
     });
 
     test('Player toolbar button navigates to ?play and shows the launcher', async ({ page }) => {

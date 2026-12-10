@@ -7,6 +7,7 @@ import { PlayerShell } from './PlayerShell';
 
 type State =
     | { kind: 'boot' }
+    | { kind: 'ready' }     // engine loaded; waiting for a tap so audio may play
     | { kind: 'running' }
     | { kind: 'error'; message: string };
 
@@ -61,8 +62,9 @@ export function PlayerRoute() {
                     feed: (bytes) => rt.tb.feedCartridge(bytes),
                 });
 
-                setState({ kind: 'running' });
-                await startLauncher(rt);
+                // Browsers only allow audio to start from a user gesture, so
+                // wait for the Tap-to-play button instead of starting here.
+                setState({ kind: 'ready' });
             } catch (err) {
                 if (!cancelled) {
                     setState({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
@@ -112,6 +114,14 @@ export function PlayerRoute() {
         await frameLoopRef.current!.start(canvas);
     }
 
+    function handleStart(): void {
+        const rt = runtimeRef.current; if (!rt) return;
+        // Must run synchronously inside the tap/click for Safari/iOS.
+        frameLoopRef.current?.unlockAudio();
+        setState({ kind: 'running' });
+        void startLauncher(rt);
+    }
+
     function handleSetButton(idx: number, pressed: boolean): void {
         runtimeRef.current?.tb.setButton(idx, pressed);
     }
@@ -152,6 +162,7 @@ export function PlayerRoute() {
             onSetButton={handleSetButton}
             onExit={handleExit}
             onReset={handleReset}
+            onStart={state.kind === 'ready' ? handleStart : undefined}
         />
     );
 }

@@ -155,6 +155,21 @@ describe('makeFrameLoop audio gesture unlock', () => {
         loop.stop();
     });
 
+    test('unlockAudio creates and resumes the context; start() then reuses it', async () => {
+        let created = 0;
+        const Base = AudioContext as unknown as new () => object;
+        vi.stubGlobal('AudioContext', class extends Base { constructor() { super(); created++; } });
+        const tb = mockTinybit();
+        const loop = makeFrameLoop(tb);
+        loop.unlockAudio();
+        expect(created).toBe(1);
+        expect(resumeSpy).toHaveBeenCalledTimes(1);
+        await loop.start(fakeCanvas());
+        expect(created).toBe(1);
+        expect(connectSpy).toHaveBeenCalled();
+        loop.stop();
+    });
+
     test('does not register unlock listeners when the context is already running', async () => {
         ctxState = 'running';
         const tb = mockTinybit();
