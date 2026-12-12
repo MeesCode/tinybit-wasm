@@ -200,6 +200,13 @@ export const SCRIPT_API_SECTIONS: ApiSection[] = [
                 description: 'Combine hue, saturation, brightness, and alpha (each 0–255) into a packed color value. Also accepts a single hex value with one byte per channel, alpha last.',
                 insert: 'hsba(h, s, b, a)',
             },
+            {
+                name: 'alpha',
+                signature: 'alpha(color, a) -> color',
+                description: 'Return the same color with its alpha (0–255) replaced: 0 is fully transparent, 255 fully opaque. Handy for see-through versions of the palette colors.',
+                example: 'fill(alpha(BLACK, 128))\nrect(0, 100, 128, 28) -- dimmed panel',
+                insert: 'alpha(color, a)',
+            },
         ],
     },
     {
