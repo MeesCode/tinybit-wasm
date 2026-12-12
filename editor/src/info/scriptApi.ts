@@ -228,6 +228,13 @@ export const SCRIPT_API_SECTIONS: ApiSection[] = [
             { name: 'LAVENDER',    signature: 'LAVENDER = rgb(0x83769C)', description: 'Palette color: lavender, #83769C (131, 118, 156).' },
             { name: 'PINK',        signature: 'PINK = rgb(0xFF77A8)', description: 'Palette color: pink, #FF77A8 (255, 119, 168).' },
             { name: 'LIGHT_PEACH', signature: 'LIGHT_PEACH = rgb(0xFFCCAA)', description: 'Palette color: light peach, #FFCCAA (255, 204, 170).' },
+            {
+                name: 'TRANSPARENT',
+                signature: 'TRANSPARENT = rgba(0, 0, 0, 0)',
+                description: 'Fully transparent: anything drawn in this color leaves the screen untouched.',
+                example: 'fill(TRANSPARENT)\nstroke(1, WHITE)\nrect(10, 10, 40, 30) -- outline only',
+                tip: 'fill(TRANSPARENT) also removes the background box behind print() text.',
+            },
         ],
     },
     {
