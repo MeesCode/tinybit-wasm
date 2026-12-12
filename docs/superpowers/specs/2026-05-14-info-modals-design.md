@@ -65,7 +65,7 @@ Grouped sections, in fixed order:
 
 1. **Hooks** — `_draw` (signature + description + tiny code example). The engine calls this Lua-defined function once per frame.
 2. **Annotations** — `--@music[: name]` (the editor-only annotation we just added; example shows a full `[[...]]` block bound to `music(...)`).
-3. **Drawing** — `cls`, `sprite`, `line`, `rect`, `oval`, `pset`, `pget`, `text`, `cursor`, `print`, `poly_add`, `poly_clear`, `draw_polygon`, `duplicate`, `stroke`, `fill`.
+3. **Drawing** — `cls`, `sprite`, `line`, `rect`, `oval`, `pset`, `pget`, `text`, `cursor`, `print`, `poly`, `duplicate`, `stroke`, `fill`.
 4. **Color** — `rgb`, `rgba`, `hsb`, `hsba`.
 5. **Audio** — `music`, `sfx`, `sfx_active`, `bpm`.
 6. **Input** — `btn`, `btnp` (signatures + each button constant `A`/`B`/`UP`/`DOWN`/`LEFT`/`RIGHT`/`START`/`SELECT`).

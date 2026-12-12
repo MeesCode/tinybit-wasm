@@ -73,7 +73,7 @@ describe('ScriptApiModal — entry rendering', () => {
     it('renders a tip block when provided', () => {
         open();
         fireEvent.click(screen.getByRole('tab', { name: /^Drawing\b/ }));
-        const card = screen.getByText('draw_polygon').closest('article')!;
+        const card = screen.getByText('poly').closest('article')!;
         expect(within(card).getByText(/tip/i)).toBeInTheDocument();
     });
 

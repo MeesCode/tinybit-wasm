@@ -124,25 +124,19 @@ export const SCRIPT_API_SECTIONS: ApiSection[] = [
                 description: 'Return the color at (x, y) as a packed color value.',
             },
             {
-                name: 'poly_add',
-                signature: 'poly_add(x, y)',
-                description: 'Add a vertex (x, y) to the polygon you are building.',
-            },
-            {
-                name: 'poly_clear',
-                signature: 'poly_clear()',
-                description: 'Throw away any vertices you have added so far so you can start a new polygon.',
-            },
-            {
-                name: 'draw_polygon',
-                signature: 'draw_polygon()',
-                description: 'Draw the polygon built up with poly_add(): outline with stroke, inside with fill.',
-                tip: 'A typical pattern is poly_clear(), several poly_add() calls, then draw_polygon().',
+                name: 'poly',
+                signature: 'poly(x1, y1, x2, y2, x3, y3, ...)',
+                description: 'Draw a polygon through the given points, closing it back to the first point. Outlined with stroke and filled with fill.',
+                params: [
+                    { name: 'x1, y1, ...', description: 'The corner points as x, y pairs: at least 3 points to draw anything, at most 32.' },
+                ],
+                example: 'fill(RED)\npoly(64, 20, 100, 100, 28, 100) -- triangle',
+                tip: 'For points worked out in code, keep them in a flat list and call poly(table.unpack(points)).',
             },
             {
                 name: 'stroke',
                 signature: 'stroke(width, color)',
-                description: 'Set the line width (in pixels) and outline color used by line, rect, oval, and draw_polygon.',
+                description: 'Set the line width (in pixels) and outline color used by line, rect, oval, and poly.',
                 params: [
                     { name: 'width', description: 'Line thickness in pixels.' },
                     { name: 'color', description: 'A packed color value from rgb(), rgba(), hsb(), or hsba().' },
@@ -151,7 +145,7 @@ export const SCRIPT_API_SECTIONS: ApiSection[] = [
             {
                 name: 'fill',
                 signature: 'fill(color)',
-                description: 'Set the fill color used by rect, oval, and draw_polygon.',
+                description: 'Set the fill color used by rect, oval, and poly.',
             },
             {
                 name: 'text',
