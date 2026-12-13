@@ -30,6 +30,36 @@ describe('replaceScoreContent — long-bracket form', () => {
         expect(r.script).toBe('--@music\nlocal v = [===[\nfoo ]==] bar\n]===]\n');
     });
 
+    it('puts the closer on its own line so a final |] cannot merge into ]]', () => {
+        const { link, script } = firstLink('--@music\nlocal v = [[\nx\n]]\n');
+        const r = replaceScoreContent(script, link, '\nK:C\nC D E F |]');
+        if ('error' in r) throw new Error(r.error);
+        expect(r.script).toBe('--@music\nlocal v = [[\nK:C\nC D E F |]\n]]\n');
+        // The score reads back intact (plus the newline) instead of ending early.
+        expect(findScores(r.script).links[0].content).toBe('\nK:C\nC D E F |]\n');
+    });
+
+    it('also starts the content on a new line after [[', () => {
+        const { link, script } = firstLink('--@music\nlocal v = [[K:C\nC\n]]\n');
+        const r = replaceScoreContent(script, link, 'K:C\nC D |]');
+        if ('error' in r) throw new Error(r.error);
+        expect(r.script).toBe('--@music\nlocal v = [[\nK:C\nC D |]\n]]\n');
+    });
+
+    it('keeps the newlines on their own lines when escalating to [==[', () => {
+        const { link, script } = firstLink('--@music\nlocal v = [[\nx\n]]\n');
+        const r = replaceScoreContent(script, link, 'a ]] b');
+        if ('error' in r) throw new Error(r.error);
+        expect(r.script).toBe('--@music\nlocal v = [==[\na ]] b\n]==]\n');
+    });
+
+    it('does not add a second newline when the content already ends in one', () => {
+        const { link, script } = firstLink('--@music\nlocal v = [[\nx\n]]\n');
+        const r = replaceScoreContent(script, link, '\nC |]\n');
+        if ('error' in r) throw new Error(r.error);
+        expect(r.script).toBe('--@music\nlocal v = [[\nC |]\n]]\n');
+    });
+
     it('fails with bracket-escalation-exhausted past 3 levels', () => {
         const { link, script } = firstLink('--@music\nlocal v = [===[\nx\n]===]\n');
         const r = replaceScoreContent(script, link, 'a ]===] b ]====] c ]=====]');

@@ -68,7 +68,14 @@ export function ScoreEditor({ value, onChange }: ScoreEditorProps) {
         if (!view) return;
         const current = view.state.doc.toString();
         if (current !== value) {
-            view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
+            // Replace only the part that differs so the cursor and selection stay put
+            // (e.g. when the script writeback appends a trailing newline).
+            let start = 0;
+            const max = Math.min(current.length, value.length);
+            while (start < max && current[start] === value[start]) start++;
+            let end = 0;
+            while (end < max - start && current[current.length - 1 - end] === value[value.length - 1 - end]) end++;
+            view.dispatch({ changes: { from: start, to: current.length - end, insert: value.slice(start, value.length - end) } });
         }
     }, [value]);
 

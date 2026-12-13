@@ -16,6 +16,7 @@ export function replaceScoreContent(
     if (!current) return { error: 'link-stale' };
 
     if (current.form.kind === 'long') {
+        newContent = onOwnLines(newContent);
         // Choose a bracket level that doesn't appear in newContent.
         let level = current.form.level;
         while (level <= MAX_BRACKET_LEVEL) {
@@ -39,6 +40,17 @@ export function replaceScoreContent(
     return { script: before + q + escaped + q + after };
 }
 
+// Put a long-bracket score's content on its own lines: `[[` and `]]` each sit
+// alone. The closing newline matters: ABC often ends in `|]`, and `|]` + `]]`
+// reads as `|]]]`, so Lua would close the string one character early and leave
+// a stray `]`. The opening one is for consistency (Lua drops a newline right
+// after `[[`, so it never reaches the game).
+function onOwnLines(content: string): string {
+    if (!content.startsWith('\n')) content = '\n' + content;
+    if (!content.endsWith('\n')) content += '\n';
+    return content;
+}
+
 function encodeQuoted(content: string, quote: '"' | "'"): string {
     let out = '';
     for (const c of content) {
@@ -52,7 +64,7 @@ function encodeQuoted(content: string, quote: '"' | "'"): string {
     return out;
 }
 
-const MUSIC_TEMPLATE_BODY = '\nL:1/4\nK:C\nC D E F |\n';
+const MUSIC_TEMPLATE_BODY = 'L:1/4\nK:C\nC D E F |';
 const SFX_TEMPLATE_BODY   = 'c/4d/4e/4';
 
 export interface InsertResult {
@@ -70,7 +82,7 @@ export function insertNewScoreSnippet(
     const annotation = `--@${kind}: ${name}`;
     const body = kind === 'sfx'
         ? `local ${name} = "${SFX_TEMPLATE_BODY}"\n`
-        : `local ${name} = [[${MUSIC_TEMPLATE_BODY}]]\n`;
+        : `local ${name} = [[${onOwnLines(MUSIC_TEMPLATE_BODY)}]]\n`;
     const lead = cursor > 0 && script[cursor - 1] !== '\n' ? '\n' : '';
     const snippet = `${lead}${annotation}\n${body}`;
     const newScript = script.slice(0, cursor) + snippet + script.slice(cursor);
