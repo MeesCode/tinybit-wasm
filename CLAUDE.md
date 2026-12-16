@@ -38,6 +38,7 @@ git submodule update --init --recursive   # required — src/tinybit/ is a submo
 ### The wasm module (Rust crate, `src/`)
 
 - `src/tinybit/` — C engine submodule, untouched.
+- `editor/src/cartridges/` — gallery cartridges, a submodule (MeesCode/tinybit-games) shared with the SDL and Miyoo front ends. Add games there, not here.
 - `src/bindings.rs` — hand-written FFI declarations for the C engine.
 - `src/lib.rs` — three thread-local states (`STATE` for the player, `ENC_STATE` for the encoder, `DEC_STATE` for the decoder), plus the flat `tb_*` / `tb_enc_*` / `tb_dec_*` `extern "C"` exports JS calls.
 - `src/encoder/`, `src/decoder/` — pure-Rust cartridge codec (PNG I/O + steganography in the low bits of a 256×256 RGBA canvas + header). Independently unit-testable on the host.

@@ -81,6 +81,7 @@ Loads the built `.wasm` in Node, supplies a 40-line WASI shim, feeds a real `fla
 ## Layout
 
 - `src/tinybit/` — git submodule, C engine, untouched
+- `editor/src/cartridges/` — git submodule ([tinybit-games](https://github.com/MeesCode/tinybit-games)), the gallery cartridges shared with the SDL and Miyoo front ends; update with `git submodule update --remote editor/src/cartridges`
 - `src/lib.rs` — Rust wrapper, raw `extern "C"` exports for JS (player + encoder)
 - `src/bindings.rs` — hand-written FFI declarations for the C library
 - `src/encoder/` — pure-Rust cartridge encoder modules

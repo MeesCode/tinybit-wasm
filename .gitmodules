@@ -1,3 +1,6 @@
 [submodule "src/tinybit"]
 	path = src/tinybit
 	url = git@github.com:MeesCode/TinyBit-lib.git
+[submodule "editor/src/cartridges"]
+	path = editor/src/cartridges
+	url = git@github.com:MeesCode/tinybit-games.git
