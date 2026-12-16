@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Rust + WebAssembly wrapper around the [TinyBit](https://github.com/MeesCode/TinyBit-lib) virtual console (a C engine: Lua VM, PNG decoder, ABC audio parser), plus a Vite/React browser editor for authoring Lua "cartridges" with a 128×128 spritesheet. The C engine is consumed unmodified as a submodule at `src/tinybit/`.
+A Rust + WebAssembly wrapper around the [TinyBit](https://github.com/MeesCode/tinybit-lib) virtual console (a C engine: Lua VM, PNG decoder, ABC audio parser), plus a Vite/React browser editor for authoring Lua "cartridges" with a 128×128 spritesheet. The C engine is consumed unmodified as a submodule at `src/tinybit/`.
 
 The whole crate compiles to a single `wasm32-wasip1` module. **No `wasm-bindgen` / `wasm-pack`** — JS interacts via raw `extern "C"` exports and reads engine memory by constructing typed-array views over `WebAssembly.Memory` at returned pointers (zero-copy; views must be reconstructed after `memory.grow`).
 

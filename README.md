@@ -1,6 +1,6 @@
 # tinybit_wasm
 
-A Rust + WebAssembly wrapper around the [tinybit](https://github.com/MeesCode/TinyBit-lib) virtual console, plus a browser-based editor that lets you write Lua, attach a 128×128 spritesheet, and play the result in-page.
+A Rust + WebAssembly wrapper around the [tinybit](https://github.com/MeesCode/tinybit-lib) virtual console, plus a browser-based editor that lets you write Lua, attach a 128×128 spritesheet, and play the result in-page.
 
 The C engine (Lua VM, PNG decoder, ABC audio parser) is consumed unmodified as a git submodule. Both Rust and the C engine compile to `wasm32-wasip1` via wasi-sdk; no `wasm-bindgen` or `wasm-pack` are involved.
 

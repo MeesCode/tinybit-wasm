@@ -1,6 +1,6 @@
 [submodule "src/tinybit"]
 	path = src/tinybit
-	url = https://github.com/MeesCode/TinyBit-lib.git
+	url = https://github.com/MeesCode/tinybit-lib.git
 [submodule "editor/src/cartridges"]
 	path = editor/src/cartridges
 	url = https://github.com/MeesCode/tinybit-games.git
